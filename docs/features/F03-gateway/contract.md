@@ -29,7 +29,7 @@ vt() { npm run gates -- "$1" -t "$2" --reporter=verbose; }
 ```
 
 4. **Itens "vitest":** rode `vt <arquivo> "<nome>"`. O item passa quando o comando sai com código 0, a saída mostra `✓` na linha do teste com o nome indicado, o resumo tem ≥ 1 `passed` e nenhum `failed`, e a leitura do código do teste confirma que ele faz as asserções descritas no item.
-5. **Itens "produto":** rodam contra a app subida no passo 3 (escala 1). Eles podem rodar em qualquer ordem, mas C-F03-16 reinicia a app, então rode-o por último entre os de produto. Os tempos medidos pelo banco (`requested_at`, `started_at`, `completed_at`) são a evidência principal; o `elapsedMs` do script é complementar.
+5. **Itens "produto":** rodam contra a app subida no passo 3 (escala 1). Eles podem rodar em qualquer ordem, mas C-F03-16 reinicia a app, então rode-o por último entre os de produto. O `elapsedMs` do script (medido com `performance.now()`) e as esperas feitas pelo avaliador são a evidência de tempo; os tempos medidos pelo banco (`requested_at`, `started_at`, `completed_at`) seguem o relógio de parede e são só informativos (regra 12 do AGENTS.md; emenda pós-devolutiva).
 6. No final: `npm run down`.
 
 ## Itens verificáveis
@@ -216,7 +216,11 @@ vt() { npm run gates -- "$1" -t "$2" --reporter=verbose; }
 - **Como:** `git diff --name-only main...HEAD`.
 - **Esperado:** só aparecem arquivos de `src/gateway/` (`card.ts`, `simulated.ts`, `dispatcher.ts`, `index.ts`, `enqueue-demo.ts`), `test/f03/`, `src/server.ts`, `state/project-state.json` e, opcionalmente, `docs/features/F03-gateway/` (sem arquivos em `reports/`). Não aparecem `test/helpers.ts`, `src/features.ts`, `migrations/`, `src/views/` nem `src/auth/`. No `state/project-state.json`, só a entrada `F03` mudou, com `"status": "implemented"`.
 
-- **Reavaliação em branch de correção transversal (emenda pós-devolutiva):** quando a F03 é reavaliada numa branch que corrige várias features ao mesmo tempo (ex.: `fix/testes-tempo`, que também traz harness e testes de F05–F08), o escopo deste item é verificado pelos **commits da F03**: `git log --format='%h %s' origin/main..HEAD` e, para cada commit com `(F03` no assunto, `git show --name-only <sha>` só lista arquivos permitidos acima (e `state/project-state.json` só muda a entrada F03). Arquivos de outras features vêm de commits identificados com as features deles (`(F05,F06,F08)`, `(F07)`, `(F08)`), e mudanças de harness/documentação comum vêm de commits do orquestrador sem prefixo de feature. Continua proibido qualquer arquivo de `src/` fora de `src/gateway/` e `src/server.ts`.
+- **Reavaliação em branch de correção transversal (emenda pós-devolutiva, revisada):** quando a F03 é reavaliada numa branch que corrige várias features e também traz documentação e harness do orquestrador (ex.: `fix/testes-tempo`), este item verifica o escopo de **código e testes**, não o de documentação:
+  - `git diff --name-only origin/main...HEAD -- src/ migrations/ test/helpers.ts` não lista nada fora de `src/gateway/` e `src/server.ts` (em `fix/testes-tempo`: saída vazia);
+  - `git log --format='%h %s' origin/main..HEAD -- test/f03` só lista commits cujo assunto contém `F03` (os testes da F03 só são alterados por commits da F03);
+  - documentação e harness (`AGENTS.md`, `docs/PRD.md`, `prompts/`, `scripts/`, `package.json`, `README.md` e `docs/features/*/{spec,contract}.md`) pertencem ao orquestrador e **não** contam para este item;
+  - em `state/project-state.json`, a entrada F03 está `"status": "implemented"` e só mudaram entradas das features corrigidas na branch (em `fix/testes-tempo`: F03, F06, F07 e F08).
 
 ### C-F03-21 — Gates verdes (comando)
 - **Como:** `npm run gates; echo "exit=$?"` e depois `docker ps --filter "name=$COMPOSE_PROJECT_NAME-gates" -q | wc -l`.
