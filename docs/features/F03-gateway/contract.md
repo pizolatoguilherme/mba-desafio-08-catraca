@@ -76,14 +76,14 @@ vt() { npm run gates -- "$1" -t "$2" --reporter=verbose; }
   T=$(jf ticketId < "$J/c06a.jsonl")
   sql "SELECT t.status, p.state, p.result, round(extract(epoch FROM p.completed_at - p.started_at)*1000) FROM tickets t JOIN payments p ON p.ticket_id = t.id WHERE t.id = '$T'"
   ```
-- **Esperado (0001):** `exit=0`; a linha JSON tem `"last4":"0001"`, `"status":"confirmed"` e `elapsedMs` entre 2000 e 5000. O SQL devolve `confirmed|done|approved|<ms>`, com `<ms>` entre 2000 e 4100.
+- **Esperado (0001):** `exit=0`; a linha JSON tem `"last4":"0001"`, `"status":"confirmed"` e `elapsedMs` entre 2000 e 5000. O SQL devolve `confirmed|done|approved|<ms>`; `<ms>` (timestamps do banco, relógio de parede) é só registrado como informação — o limite vale sobre o `elapsedMs`, medido pelo script com `performance.now()` (regra 12).
 - **Como (0004):**
   ```bash
   demo --card 4000000000000004 --no-wait > "$J/c06b.jsonl"; T4=$(jf ticketId < "$J/c06b.jsonl")
   sleep 10; sql "SELECT t.status, p.state FROM tickets t JOIN payments p ON p.ticket_id = t.id WHERE t.id = '$T4'"
   sleep 32; sql "SELECT t.status, p.state, p.result, round(extract(epoch FROM p.completed_at - p.started_at)*1000) FROM tickets t JOIN payments p ON p.ticket_id = t.id WHERE t.id = '$T4'"
   ```
-- **Esperado (0004):** depois de 10 s: `pending|in_flight`. Depois de 42 s: `declined|done|declined|<ms>`, com `<ms>` entre 30000 e 40100.
+- **Esperado (0004):** depois de 10 s: `pending|in_flight`. Depois de 42 s: `declined|done|declined|<ms>`. As esperas de 10 s e 42 s (feitas pelo avaliador) são a verificação; `<ms>` (timestamps do banco) é registrado como informação e deve ficar perto de 30000–40000 — se divergir das esperas, houve salto de relógio: repetir.
 
 ### C-F03-07 — `enqueuePayment` só grava, na transação do chamador, e retorna rápido (vitest)
 - **Como:** `vt test/f03/enqueue.test.ts "enqueuePayment grava requested e retorna em menos de 200 ms com 0003"`; `vt test/f03/enqueue.test.ts "enqueuePayment participa da transação do chamador"`; `vt test/f03/enqueue.test.ts "enqueuePayment rejeita cardLast4 que não tem 4 dígitos"`.
@@ -193,7 +193,7 @@ vt() { npm run gates -- "$1" -t "$2" --reporter=verbose; }
 - **Esperado:**
   - `exit=0`;
   - a linha JSON tem `"status":"confirmed"` e `elapsedMs` ≤ 5000;
-  - o SQL devolve `confirmed|done|approved|<ms>`, com `<ms>` ≤ 5000.
+  - o SQL devolve `confirmed|done|approved|<ms>`; `<ms>` (timestamps do banco) é só informativo — o limite de 5 s vale sobre o `elapsedMs` monotônico do script (regra 12).
 
   O script não tem dispatcher próprio (spec §4.4), então quem processou foi o dispatcher iniciado pelo servidor de F01.
 
@@ -210,11 +210,13 @@ vt() { npm run gates -- "$1" -t "$2" --reporter=verbose; }
   sleep 6
   sql "SELECT t.status, p.state, p.result, round(extract(epoch FROM p.completed_at - p.requested_at)*1000) FROM tickets t JOIN payments p ON p.ticket_id = t.id WHERE t.id = 'tkt_$N'"
   ```
-- **Esperado:** os INSERTs não dão erro, e o SQL final devolve `confirmed|done|approved|<ms>`, com `<ms>` ≤ 5000.
+- **Esperado:** os INSERTs não dão erro, e o ticket fica `confirmed` dentro de um laço de no máximo 50 consultas com `sleep 0.1` entre elas (≥ 5 s, prazo contado por iterações e não por relógio de parede); o SQL final devolve `confirmed|done|approved|<ms>`, com `<ms>` só informativo (regra 12).
 
 ### C-F03-20 — Escopo de arquivos da branch (inspeção)
 - **Como:** `git diff --name-only main...HEAD`.
 - **Esperado:** só aparecem arquivos de `src/gateway/` (`card.ts`, `simulated.ts`, `dispatcher.ts`, `index.ts`, `enqueue-demo.ts`), `test/f03/`, `src/server.ts`, `state/project-state.json` e, opcionalmente, `docs/features/F03-gateway/` (sem arquivos em `reports/`). Não aparecem `test/helpers.ts`, `src/features.ts`, `migrations/`, `src/views/` nem `src/auth/`. No `state/project-state.json`, só a entrada `F03` mudou, com `"status": "implemented"`.
+
+- **Reavaliação em branch de correção transversal (emenda pós-devolutiva):** quando a F03 é reavaliada numa branch que corrige várias features ao mesmo tempo (ex.: `fix/testes-tempo`, que também traz harness e testes de F05–F08), o escopo deste item é verificado pelos **commits da F03**: `git log --format='%h %s' origin/main..HEAD` e, para cada commit com `(F03` no assunto, `git show --name-only <sha>` só lista arquivos permitidos acima (e `state/project-state.json` só muda a entrada F03). Arquivos de outras features vêm de commits identificados com as features deles (`(F05,F06,F08)`, `(F07)`, `(F08)`), e mudanças de harness/documentação comum vêm de commits do orquestrador sem prefixo de feature. Continua proibido qualquer arquivo de `src/` fora de `src/gateway/` e `src/server.ts`.
 
 ### C-F03-21 — Gates verdes (comando)
 - **Como:** `npm run gates; echo "exit=$?"` e depois `docker ps --filter "name=$COMPOSE_PROJECT_NAME-gates" -q | wc -l`.

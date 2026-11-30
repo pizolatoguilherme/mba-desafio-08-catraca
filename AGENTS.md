@@ -37,7 +37,8 @@ Variáveis úteis (todas têm default; nenhuma é obrigatória):
 11. **Mensagens e rótulos literais:** as mensagens de R07/R10, os rótulos de status e o contrato da API de parceiros são copiados exatamente como estão em `docs/brief.md`.
 12. **Testes com tempo (estabilidade em qualquer máquina):**
     - durações são medidas **só** com `performance.now()` no processo do teste — nunca com `Date.now()` nem com diferença de timestamps do banco (`now()`), que seguem o relógio de parede e saltam em VMs (Docker Desktop no macOS/WSL2);
-    - o limite superior vem do **enunciado** (5 s, 10 s, 30 s) ou é o **menor valor que ainda prova a propriedade** — nunca "constante da implementação + alguns ms"; limites inferiores (provar que há atraso) podem ser justos, porque timer não dispara antes da hora;
+    - o limite superior vem do **enunciado** (5 s, 10 s, 30 s) ou da **propriedade testada com folga explícita para máquina lenta** (timers: pelo menos 250 ms acima do valor nominal; operações de poucos ms, como um INSERT: um limite dezenas de vezes maior que o típico) — nunca "constante da implementação + alguns ms"; limites inferiores (provar que há atraso) podem ser justos, porque timer não dispara antes da hora;
+    - verificações manuais de contrato também seguem a regra: tempo medido por script com `performance.now()` ou por contagem de iterações de espera; timestamps do banco só como informação;
     - **concorrência se prova por contagem** (máximo de chamadas simultâneas), não por tempo;
     - todo PR que crie ou altere teste com tempo roda `npm run gates:repeat 3` e `GATES_STRESS=1 npm run gates:repeat 2` antes de pedir avaliação; a reentrega exige ao menos 10 execuções seguidas verdes.
 
