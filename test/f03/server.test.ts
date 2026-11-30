@@ -30,10 +30,10 @@ describe('F03 servidor', () => {
     app = await buildApp();
     await app.ready();
 
-    const t0 = Date.now();
+    const t0 = performance.now();
     const id = await pendingWithPayment('0001');
     await waitFor(async () => (await getTicketStatus(id)) === 'confirmed', 6000, 25);
-    expect(Date.now() - t0).toBeLessThanOrEqual(6000);
+    expect(performance.now() - t0).toBeLessThanOrEqual(6000);
     expect((await getPayment(id))?.state).toBe('done');
 
     await app.close();

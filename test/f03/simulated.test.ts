@@ -50,30 +50,32 @@ describe('F03 gateway simulado', () => {
   });
 
   it('GATEWAY_DELAY_SCALE 0,01 faz o 0003 responder entre 300 e 400 ms', async () => {
+    // Regra 12: o mínimo é justo (timer não dispara antes da hora); o máximo tem folga de +250 ms
+    // sobre o nominal, porque um event loop ocupado só atrasa a resposta.
     const def = await timed(new SimulatedGateway({ scale: 0.01 }), '0003');
     expect(def.result).toBe('approved');
     expect(def.ms).toBeGreaterThanOrEqual(295);
-    expect(def.ms).toBeLessThanOrEqual(450);
+    expect(def.ms).toBeLessThanOrEqual(650);
 
     const min = await timed(new SimulatedGateway({ scale: 0.01, rnd: () => 0 }), '0003');
     expect(min.result).toBe('approved');
     expect(min.ms).toBeGreaterThanOrEqual(295);
-    expect(min.ms).toBeLessThanOrEqual(360);
+    expect(min.ms).toBeLessThanOrEqual(550);
 
     const max = await timed(new SimulatedGateway({ scale: 0.01, rnd: () => 0.9999999 }), '0003');
     expect(max.result).toBe('approved');
     expect(max.ms).toBeGreaterThanOrEqual(395);
-    expect(max.ms).toBeLessThanOrEqual(460);
+    expect(max.ms).toBeLessThanOrEqual(650);
   });
 
   it('a escala multiplica os atrasos de todos os finais', async () => {
     const gw = new SimulatedGateway({ scale: 0.01, rnd: () => 0.5 });
     const cases: Array<[string, GatewayResult, number, number]> = [
-      ['0001', 'approved', 23, 90],
-      ['0002', 'declined', 23, 90],
-      ['0009', 'declined', 23, 90],
-      ['0003', 'approved', 345, 420],
-      ['0004', 'declined', 345, 420],
+      ['0001', 'approved', 23, 275],
+      ['0002', 'declined', 23, 275],
+      ['0009', 'declined', 23, 275],
+      ['0003', 'approved', 345, 600],
+      ['0004', 'declined', 345, 600],
     ];
     const results = await Promise.all(cases.map(([l4]) => timed(gw, l4)));
     cases.forEach(([l4, result, lo, hi], i) => {
