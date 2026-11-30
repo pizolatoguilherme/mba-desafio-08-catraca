@@ -28,10 +28,10 @@ export function startTestDispatcher(scale: number, pollMs = 20): Dispatcher {
 
 /** Espera `fn()` devolver true (polling a cada `stepMs`) ou lança após `timeoutMs`. */
 export async function waitFor(fn: () => Promise<boolean>, timeoutMs: number, stepMs = 20): Promise<void> {
-  const until = Date.now() + timeoutMs;
+  const until = performance.now() + timeoutMs;
   for (;;) {
     if (await fn()) return;
-    if (Date.now() > until) throw new Error(`waitFor: tempo esgotado (${timeoutMs} ms)`);
+    if (performance.now() > until) throw new Error(`waitFor: tempo esgotado (${timeoutMs} ms)`);
     await sleep(stepMs);
   }
 }
