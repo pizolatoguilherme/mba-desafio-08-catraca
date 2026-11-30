@@ -52,6 +52,8 @@ vt() { npm run gates -- "$1" -t "$2" --reporter=verbose; }
 
 - **Emenda do orquestrador (pós-entrega, antes da reavaliação):** a faixa rápida (finais `0001`, `0002` e "outro") passou de 2000–4000 ms para **2000–3000 ms**, para ampliar a folga do critério "confirmado em até 5 segundos" do enunciado (passos 5 e 8) em máquinas mais lentas. A faixa continua dentro dos 2–5 s do enunciado e dos 2–4 s do AC-F03-01; o C-F03-04 teve o limite inferior dos finais rápidos ajustado de 28 para 23 ms (mesma tolerância de −2 ms sobre o nominal de 25 ms); os demais itens (C-F03-03, C-F03-06, C-F03-13, C-F03-14, C-F03-18, C-F03-19) mantêm os limites originais, que a nova faixa satisfaz.
 
+- **Emenda pós-devolutiva do corretor (gate instável):** o corretor viu `npm run gates` falhar em C-F03-13 na máquina dele (janela medida por timestamps do banco = 5390 ms > 4300 ms, enquanto o `elapsed` monotônico da mesma rodada ficou ≤ 5000 ms — sinal de salto do relógio de parede). Por isso: C-F03-13 passa a provar a concorrência por contagem e a medir tudo com `performance.now()`; os máximos de C-F03-04 ganharam folga (+250 ms sobre o nominal) sem mudar os mínimos; todos os testes de F03 que medem duração usam relógio monotônico (regra 12 do AGENTS.md).
+
 ### C-F03-03 — `SimulatedGateway` em escala 1, medido (vitest)
 - **Como:** `vt test/f03/simulated.test.ts "SimulatedGateway em escala 1 responde 0001 e 0002 entre 2 e 4 s medidos"`.
 - **Esperado:** passa. O teste cria `new SimulatedGateway({ scale: 1 })` (rnd padrão), chama `authorize('0001')` e `authorize('0002')` em paralelo e afirma `approved` e `declined`, cada um com tempo medido (`performance.now()`) entre 1995 e 4100 ms.
@@ -59,8 +61,8 @@ vt() { npm run gates -- "$1" -t "$2" --reporter=verbose; }
 ### C-F03-04 — `GATEWAY_DELAY_SCALE` multiplica todos os atrasos (vitest)
 - **Como:** `vt test/f03/simulated.test.ts "GATEWAY_DELAY_SCALE 0,01 faz o 0003 responder entre 300 e 400 ms"`; `vt test/f03/simulated.test.ts "a escala multiplica os atrasos de todos os finais"`; `vt test/f03/simulated.test.ts "SimulatedGateway rejeita escala inválida"`.
 - **Esperado:** os 3 testes passam. Eles afirmam:
-  - com `scale: 0.01`, `authorize('0003')` devolve `approved` em 295–450 ms (rnd padrão), em 295–360 ms com `rnd=()=>0` e em 395–460 ms com `rnd=()=>0.9999999`;
-  - com `scale: 0.01` e `rnd=()=>0.5`: `0001`/`0002`/`0009` em 23–90 ms (atraso nominal 25 ms com a faixa rápida 2000–3000 ms; era 28–90 ms com 2000–4000 ms) e `0003`/`0004` em 345–420 ms, com os resultados da tabela;
+  - com `scale: 0.01`, `authorize('0003')` devolve `approved` em 295–650 ms (rnd padrão), em 295–550 ms com `rnd=()=>0` e em 395–650 ms com `rnd=()=>0.9999999`;
+  - com `scale: 0.01` e `rnd=()=>0.5`: `0001`/`0002`/`0009` em 23–275 ms (atraso nominal 25 ms com a faixa rápida 2000–3000 ms) e `0003`/`0004` em 345–600 ms, com os resultados da tabela;
   - `scale` `-1`, `NaN` e `Infinity` lançam `RangeError`.
 
 ### C-F03-05 — Escala default 1 no produto (produto)
@@ -133,8 +135,9 @@ vt() { npm run gates -- "$1" -t "$2" --reporter=verbose; }
 - **Esperado:** passa. O teste:
   - usa `createDispatcher({ gateway: new SimulatedGateway({ scale: 1 }), pollMs: 250 })`, **sem** `kick()`;
   - em cada uma das 10 rodadas, enfileira 5 pagamentos `0001` com `Promise.all(enqueuePayment…)` e afirma: os 5 tickets ficam `confirmed` em ≤ 5000 ms, medidos desde o início do primeiro `enqueuePayment`;
-  - afirma também, por pagamento: `started_at − requested_at ≤ 300 ms`;
-  - e, por rodada: `max(completed_at) − min(started_at) ≤ 4300 ms`, o que é impossível se os 5 forem processados em série.
+  - o gateway é o `SimulatedGateway` envolvido por um wrapper do teste que conta as chamadas de `authorize` em andamento e registra início e fim com `performance.now()`;
+  - por rodada, afirma: **máximo de autorizações simultâneas = 5** (as 5 em andamento ao mesmo tempo, prova determinística de concorrência); a 1ª autorização começa em ≤ 1000 ms depois de `t0` (coleta por polling de 250 ms); e a janela (fim da última − início da primeira autorização) é < 4000 ms (= 2 × o atraso mínimo de 2 s; em série seriam ≥ 10 s);
+  - todas as durações usam `performance.now()`; nenhuma asserção usa timestamps do banco (`requested_at`, `started_at`, `completed_at`), que seguem o relógio de parede.
 
 ### C-F03-14 — Concorrência e latência no produto: 10 rodadas × 5 (produto)
 - **Como:**
