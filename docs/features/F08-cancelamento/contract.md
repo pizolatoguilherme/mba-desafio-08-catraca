@@ -138,7 +138,7 @@ O avaliador verifica **exatamente** os itens abaixo. Cada item diz como verifica
 
 - **C-F08-09:** XC-F08-F03-01, resposta atrasada do gateway.
   - **Como:** `vt test/f08/cancel.cross.test.ts -t "C-F08-09"`
-  - **Esperado:** o teste passa. Com o dispatcher local em escala 0,01, há duas compras: T5 com `4000000000000003` e T6 com `4000000000000001`. Quando T6 fica `confirmed`, o evento é cancelado. Depois de `dispatcher.idle()`:
+  - **Esperado:** o teste passa. O dispatcher local usa um gateway **controlado pelo teste** (emenda pós-devolutiva, regra 12: sem premissa de tempo): `0001` é aprovado na hora e a resposta de `0003` (aprovação) fica retida até o teste liberá-la. Há duas compras: T5 com `4000000000000003` e T6 com `4000000000000001`. Quando T6 fica `confirmed` (e a autorização de T5 já está em andamento e retida), o evento é cancelado; só então a resposta de T5 é liberada. Depois de `dispatcher.idle()`:
     - T5 está `cancelled`, e o `payments` de T5 está `state='done'`, `result='approved'`;
     - T6 está `refunded`;
     - uma nova chamada `applyGatewayResult(T5, 'approved')` devolve `false` e não muda nada.
