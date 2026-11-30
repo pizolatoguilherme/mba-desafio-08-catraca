@@ -12,6 +12,7 @@ import {
   CARD_0001,
   CARD_0003,
   checkinResult,
+  ControlledGateway,
   editForm,
   getPage,
   ORG_A,
@@ -20,6 +21,7 @@ import {
   postForm,
   SEED_PASSWORD,
   snapshot,
+  startDispatcherWith,
   startTestDispatcher,
   ticketStatus,
   userIdByEmail,
@@ -61,18 +63,26 @@ describe('F08 integração do cancelamento com F03, F04 e F05', () => {
   });
 
   it('C-F08-09 XC-F08-F03-01 resposta atrasada do gateway não muda o ticket cancelado', async () => {
-    d = startTestDispatcher(0.01);
+    // Gateway CONTROLADO pelo teste (regra 12, emenda pós-devolutiva): com o gateway simulado em escala
+    // 0,01, "T5 ainda pending quando T6 confirma" dependia de uma folga de ~260 ms entre os atrasos de
+    // 0003 e 0001, que some numa máquina carregada. Aqui 0001 é aprovado na hora e a aprovação de 0003
+    // fica retida até o teste chamar release(), depois do cancelamento: a ordem é imposta pelo teste.
+    const gw = new ControlledGateway('0003', 'approved');
+    d = startDispatcherWith(gw);
     const ev = await createEvent({ organizerId: orgA, capacity: 5, priceCents: 5000, name: 'Atraso F08' });
-    const t5 = await buy(ev.id, 'partner', CARD_0003); // aprovado em 300–400 ms (escala 0,01)
-    const t6 = await buy(ev.id, 'partner', CARD_0001); // aprovado em 20–40 ms
+    const t5 = await buy(ev.id, 'partner', CARD_0003); // aprovação retida até release()
+    const t6 = await buy(ev.id, 'partner', CARD_0001); // aprovado na hora
     await waitFor(async () => (await ticketStatus(t6.id)) === 'confirmed', 5000);
+    // A autorização de T5 já começou (payments in_flight) e a resposta está retida.
+    await waitFor(async () => gw.heldCount === 1, 5000);
     expect(await ticketStatus(t5.id)).toBe('pending');
 
     expect(await cancelEvent(orgA, ev.id)).toEqual({ ok: true });
     expect(await ticketStatus(t5.id)).toBe('cancelled');
     expect(await ticketStatus(t6.id)).toBe('refunded');
 
-    // A resposta de T5 (aprovado) chega depois do cancelamento.
+    // A resposta de T5 (aprovado) só é liberada depois do cancelamento.
+    expect(gw.release()).toBe(1);
     await waitFor(async () => {
       const p = await query<{ state: string }>('SELECT state FROM payments WHERE ticket_id = $1', [t5.id]);
       return p.rows[0].state === 'done';
