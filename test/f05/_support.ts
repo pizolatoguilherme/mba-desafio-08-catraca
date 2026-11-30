@@ -22,10 +22,10 @@ export async function settlesWithin<T>(p: Promise<T>, ms: number): Promise<{ don
 
 /** Espera `check()` devolver true (polling a cada 10 ms) ou lança após `timeoutMs`. */
 export async function waitFor(check: () => Promise<boolean>, timeoutMs = 5000): Promise<void> {
-  const until = Date.now() + timeoutMs;
+  const until = performance.now() + timeoutMs;
   for (;;) {
     if (await check()) return;
-    if (Date.now() > until) throw new Error('waitFor: tempo esgotado');
+    if (performance.now() > until) throw new Error('waitFor: tempo esgotado');
     await sleep(10);
   }
 }

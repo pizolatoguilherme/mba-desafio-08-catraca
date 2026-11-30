@@ -81,9 +81,9 @@
   Como verificar: `vt test/f06/burst.test.ts -t "30 POST simultâneos × 10 rodadas: exatamente 5 respostas 202 e 25 respostas 409"`.
   Esperado: passa. Em cada uma das 10 rodadas (evento novo, lotação 5): 5 × 202, 25 × 409 com `{"error":"sold_out"}` e 5 ingressos no banco.
 
-- **C-F06-11 — Resultado do gateway pela API (escala 0,01).**
+- **C-F06-11 — Resultado do gateway pela API (gateway controlado pelo teste).**
   Como verificar: `vt test/f06/gateway.test.ts -t "0001 fica confirmed e 0004 fica pending e depois declined liberando a vaga"`.
-  Esperado: passa. `0001` → consulta `confirmed`; `0004` → `pending` com `availableSeats` reduzido em 1, depois `declined` com `availableSeats` de volta ao valor anterior.
+  Esperado: passa. O dispatcher de teste usa um gateway **controlado pelo teste** (emenda pós-devolutiva, regra 12): `0001` é aprovado na hora e a resposta de `0004` (recusa) fica retida até o teste liberá-la — sem premissa de tempo. `0001` → consulta `confirmed`; `0004` → `pending` com `availableSeats` reduzido em 1 enquanto a resposta está retida; depois de liberada, `declined` com `availableSeats` de volta ao valor anterior.
 
 ### Produto no ar (escala 1)
 

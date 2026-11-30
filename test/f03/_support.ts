@@ -52,11 +52,11 @@ export async function cancelEventFixture(c: pg.PoolClient, eventId: string): Pro
 
 /** Repete `fn` até devolver truthy ou estourar o prazo (lança). Sem sleep fixo para sincronizar. */
 export async function waitFor<T>(fn: () => Promise<T>, timeoutMs: number, stepMs = 20): Promise<T> {
-  const deadline = Date.now() + timeoutMs;
+  const deadline = performance.now() + timeoutMs;
   for (;;) {
     const v = await fn();
     if (v) return v;
-    if (Date.now() > deadline) throw new Error(`waitFor: prazo de ${timeoutMs} ms estourado`);
+    if (performance.now() > deadline) throw new Error(`waitFor: prazo de ${timeoutMs} ms estourado`);
     await new Promise((r) => setTimeout(r, stepMs));
   }
 }

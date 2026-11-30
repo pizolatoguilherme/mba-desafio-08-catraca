@@ -126,7 +126,7 @@ O avaliador verifica **exatamente** os itens abaixo. Cada item diz como verifica
     - código confirmado de outro evento → `Ingresso inválido para este evento`.
 - **C-F07-19:** XC-F07-F05-03, rajada de 30 `purchaseTicket` com o painel em ≤ 10 s, em escala 1.
   - **Como:** `vt test/f07/burst.test.ts -t "C-F07-19"`
-  - **Esperado:** o teste passa nas 3 rodadas. Em cada uma, um evento novo de lotação 5 recebe 30 `purchaseTicket` simultâneos (`partner`, `4000000000000001`), com o dispatcher local em `SimulatedGateway({ scale: 1 })`. Resultado: exatamente 5 `ok` e 25 `sold_out`. Em ≤ 10 s, contados a partir do disparo, `getPanel` e o HTML mostram `confirmed=5`, `pending=0`, `available=0` e receita igual a 5 × preço. Em nenhum momento `confirmed + pending` passa de 5.
+  - **Esperado:** o teste passa nas 3 rodadas. Em cada uma, um evento novo de lotação 5 recebe 30 `purchaseTicket` simultâneos (`partner`, `4000000000000001`), com o dispatcher local em `SimulatedGateway({ scale: 1 })`. Resultado: exatamente 5 `ok` e 25 `sold_out`. Em ≤ 10 s, contados a partir do disparo com relógio monotônico (`performance.now()`, regra 12 do AGENTS.md), `getPanel` e o HTML mostram `confirmed=5`, `pending=0`, `available=0` e receita igual a 5 × preço. Em nenhum momento `confirmed + pending` passa de 5.
 
 ### Ao vivo (produto no ar, escala 1)
 

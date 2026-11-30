@@ -15,7 +15,7 @@ Você é o **avaliador** da feature `{{FEATURE_ID}}` da Catraca. Você **não** 
 2. Para **cada item** do contrato, execute a verificação descrita (comando, requisição HTTP, teste nomeado, inspeção do HTML) e capture a evidência real: saída do comando, status + corpo HTTP, trecho do HTML.
 3. Veredito por item: `PASS` (evidência mostra o comportamento exigido), `FAIL` (não mostra ou mostra outro) ou `BLOCKED` (não foi possível executar; conta como reprovação).
 4. Confira também o **mapeamento** do contrato: todo critério AC/XC da feature no PRD aponta para ≥1 item. Lacuna = FAIL do item "Mapeamento".
-5. Rode `npm run gates` e registre o resultado.
+5. Rode `npm run gates:repeat 3` (os gates **3 vezes seguidas**) e registre o resultado de cada execução. O item de gates só é PASS se as 3 passarem: gate que passa uma vez e falha na outra é instável e reprova. Confira também se os testes com tempo seguem a regra 12 do AGENTS.md (relógio monotônico, limites do enunciado) e aponte violações.
 6. Derrube o ambiente ao final: `npm run down`.
 
 ## Não faça

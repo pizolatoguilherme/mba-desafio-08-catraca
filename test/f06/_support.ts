@@ -2,6 +2,7 @@
 import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { expect } from 'vitest';
 import { query } from '../../src/db.js';
+import type { GatewayResult, PaymentGateway } from '../../src/gateway/simulated.js';
 
 export const KEY = 'catraca-parceiro-2026';
 export const CARD_0001 = '4000000000000001';
@@ -9,16 +10,53 @@ export const CARD_0003 = '4000000000000003';
 export const CARD_0004 = '4000000000000004';
 export const JSON_CT = 'application/json; charset=utf-8';
 
+/**
+ * Gateway controlado pelo teste (regra 12 do AGENTS.md: sem premissa de ordem baseada em tempo).
+ * `0001` é aprovado na hora; o cartão lento (`slowLast4`) devolve uma promessa RETIDA, que só resolve
+ * (com `slowResult`) quando o teste chama `release()`. `heldCount` diz quantas autorizações lentas já
+ * começaram e estão retidas, para o teste esperar (waitFor) que a autorização lenta está em andamento.
+ * Qualquer outro final é recusado na hora.
+ */
+export class ControlledGateway implements PaymentGateway {
+  private held: Array<() => void> = [];
+
+  constructor(
+    private readonly slowLast4: string,
+    private readonly slowResult: GatewayResult,
+  ) {}
+
+  get heldCount(): number {
+    return this.held.length;
+  }
+
+  authorize(cardLast4: string): Promise<GatewayResult> {
+    if (cardLast4 === this.slowLast4) {
+      return new Promise((resolve) => {
+        this.held.push(() => resolve(this.slowResult));
+      });
+    }
+    return Promise.resolve(cardLast4 === '0001' ? 'approved' : 'declined');
+  }
+
+  /** Libera todas as respostas lentas retidas; devolve quantas foram liberadas. */
+  release(): number {
+    const pending = this.held;
+    this.held = [];
+    for (const resolve of pending) resolve();
+    return pending.length;
+  }
+}
+
 export function sleep(ms: number): Promise<void> {
   return new Promise((r) => setTimeout(r, ms));
 }
 
 /** Espera `check()` devolver true (polling a cada 10 ms) ou lança após `timeoutMs`. */
 export async function waitFor(check: () => Promise<boolean>, timeoutMs = 5000): Promise<void> {
-  const until = Date.now() + timeoutMs;
+  const until = performance.now() + timeoutMs;
   for (;;) {
     if (await check()) return;
-    if (Date.now() > until) throw new Error('waitFor: tempo esgotado');
+    if (performance.now() > until) throw new Error('waitFor: tempo esgotado');
     await sleep(10);
   }
 }

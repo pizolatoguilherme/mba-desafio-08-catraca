@@ -3,7 +3,7 @@ import type { FastifyInstance, LightMyRequestResponse } from 'fastify';
 import { config } from '../../src/config.js';
 import { query } from '../../src/db.js';
 import { createDispatcher, type Dispatcher } from '../../src/gateway/dispatcher.js';
-import { SimulatedGateway } from '../../src/gateway/simulated.js';
+import { SimulatedGateway, type GatewayResult, type PaymentGateway } from '../../src/gateway/simulated.js';
 
 export const ORG_A = 'org.a@catraca.dev';
 export const ORG_B = 'org.b@catraca.dev';
@@ -26,12 +26,56 @@ export function startTestDispatcher(scale: number, pollMs = 20): Dispatcher {
   return d;
 }
 
+/**
+ * Gateway controlado pelo teste (regra 12 do AGENTS.md: sem premissa de ordem baseada em tempo).
+ * `0001` é aprovado na hora; o cartão lento (`slowLast4`) devolve uma promessa RETIDA, que só resolve
+ * (com `slowResult`) quando o teste chama `release()`. `heldCount` diz quantas autorizações lentas já
+ * começaram e estão retidas, para o teste esperar (waitFor) que a autorização lenta está em andamento.
+ * Qualquer outro final é recusado na hora.
+ */
+export class ControlledGateway implements PaymentGateway {
+  private held: Array<() => void> = [];
+
+  constructor(
+    private readonly slowLast4: string,
+    private readonly slowResult: GatewayResult,
+  ) {}
+
+  get heldCount(): number {
+    return this.held.length;
+  }
+
+  authorize(cardLast4: string): Promise<GatewayResult> {
+    if (cardLast4 === this.slowLast4) {
+      return new Promise((resolve) => {
+        this.held.push(() => resolve(this.slowResult));
+      });
+    }
+    return Promise.resolve(cardLast4 === '0001' ? 'approved' : 'declined');
+  }
+
+  /** Libera todas as respostas lentas retidas; devolve quantas foram liberadas. */
+  release(): number {
+    const pending = this.held;
+    this.held = [];
+    for (const resolve of pending) resolve();
+    return pending.length;
+  }
+}
+
+/** Dispatcher local com um gateway dado (ex.: ControlledGateway), já iniciado; mesmo pollMs de startTestDispatcher. */
+export function startDispatcherWith(gateway: PaymentGateway, pollMs = 20): Dispatcher {
+  const d = createDispatcher({ gateway, pollMs });
+  d.start();
+  return d;
+}
+
 /** Espera `fn()` devolver true (polling a cada `stepMs`) ou lança após `timeoutMs`. */
 export async function waitFor(fn: () => Promise<boolean>, timeoutMs: number, stepMs = 20): Promise<void> {
-  const until = Date.now() + timeoutMs;
+  const until = performance.now() + timeoutMs;
   for (;;) {
     if (await fn()) return;
-    if (Date.now() > until) throw new Error(`waitFor: tempo esgotado (${timeoutMs} ms)`);
+    if (performance.now() > until) throw new Error(`waitFor: tempo esgotado (${timeoutMs} ms)`);
     await sleep(stepMs);
   }
 }

@@ -64,10 +64,10 @@ describe('F03 dispatcher', () => {
     d.start();
     await d.idle();
 
-    const t0 = Date.now();
+    const t0 = performance.now();
     const id = await pendingWithPayment('0001'); // fixture SQL, sem kick
     await waitFor(async () => (await getPayment(id))?.state === 'done', 1000, 10);
-    expect(Date.now() - t0).toBeLessThanOrEqual(1000);
+    expect(performance.now() - t0).toBeLessThanOrEqual(1000);
     expect(await getTicketStatus(id)).toBe('confirmed');
   });
 
@@ -77,10 +77,10 @@ describe('F03 dispatcher', () => {
     await d.idle(); // primeira coleta (vazia) do start()
 
     const id = await pendingWithPayment('0001');
-    const t0 = Date.now();
+    const t0 = performance.now();
     d.kick();
     await d.idle();
-    expect(Date.now() - t0).toBeLessThan(1000);
+    expect(performance.now() - t0).toBeLessThan(1000);
     expect(await getTicketStatus(id)).toBe('confirmed');
     expect((await getPayment(id))?.state).toBe('done');
   });

@@ -20,6 +20,7 @@ Você é o **implementador** da feature `{{FEATURE_ID}}` da Catraca. Você não 
 2. Siga o `plan.md` etapa por etapa. Cada etapa vem com o seu teste automatizado. Faça um commit por etapa e push frequente.
 3. Implemente **exatamente** o que a spec define: interfaces providas com as assinaturas da spec, mensagens literais do brief. Não altere arquivos de outras features além do que a spec prevê.
 4. Antes de terminar, rode você mesmo cada item do `contract.md`, como teste de fumaça (isso **não** substitui a avaliação), e rode `npm run gates`, que precisa passar.
+   - Testes com tempo seguem a **regra 12 do AGENTS.md** (só `performance.now()`, limites do enunciado, concorrência por contagem). Se o PR cria ou altera teste com tempo, rode também `npm run gates:repeat 3` e `GATES_STRESS=1 npm run gates:repeat 2`: todas precisam passar.
 5. Atualize `state/project-state.json`: a sua feature com `"status": "implemented"` e `"branch"`. Não altere as entradas de outras features.
 6. Faça push e abra o PR: `gh pr create --base main --head {{BRANCH}} --title "{{FEATURE_ID}}: <nome>" --body "<resumo, itens do contrato atendidos, como testar>"`. Se o PR já existir, apenas faça push.
 7. Ao final, sempre derrube o seu ambiente: `COMPOSE_PROJECT_NAME={{PROJECT}} npm run down`.

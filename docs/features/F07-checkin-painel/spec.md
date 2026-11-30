@@ -194,3 +194,7 @@ Itens de tempo real (escala 1, gateway de verdade do produto) são verificados c
 4. **Campo `code` ausente ou não-string no POST:** tratado como string vazia, o que resulta em `Ingresso inválido para este evento` (D3), sem consultar o banco.
 5. **Formulário:** o `<input name="code">` não usa `required`, para que um envio vazio receba a mensagem de R10 do servidor.
 6. **Questão 5 (§10):** o atalho de F01 `npm run gates -- <arquivo> -t "<nome>" --reporter=verbose` (architecture §8 #1) é equivalente ao wrapper `vt`.
+
+## Ajuste pós-devolutiva
+
+- Pela regra 12 do AGENTS.md (testes com tempo) e pela emenda do C-F07-19, `test/f07/burst.test.ts` mede o prazo de 10 s com `performance.now()` (relógio monotônico) em vez de `Date.now()`, inclusive o prazo passado ao `waitFor`; o `waitFor` de `test/f07/support.ts` também usa `performance.now()`. O limite (10 s, do enunciado) e o resto do teste não mudaram. Motivo: o relógio de parede salta em VMs (Docker Desktop), como mostrou a devolutiva do corretor sobre F03.

@@ -162,35 +162,46 @@ export async function runFlow(opts) {
   const key = opts.key;
   const scale = opts.scale ?? 1;
   const log = opts.log ?? ((line) => console.log(line));
-  const slack = scale < 1 ? 1000 : 0;
+  // Tempos (regra 12 do AGENTS.md): toda duração, prazo e espera usa performance.now() (relógio
+  // monotônico); Date.now() só monta datas e o runId. Em escala 1 os limites são exatamente os do
+  // brief (slack 0). Em escala < 1 só o gateway encolhe: HTTP, logins e a rajada não, então a folga
+  // é de 3 s (sob carga de CPU, 1 s não bastava).
+  const slack = scale < 1 ? 3000 : 0;
   /** Prazo superior do brief ("em até N s"). */
   const within = (ms) => ms * scale + slack;
   /** Espera mínima do brief ("passados N s"). */
   const after = (ms) => ms * scale + slack;
-  /** Janela "antes de N s". */
-  const before = (ms) => ms * scale;
+  /**
+   * Janela "antes de N s". Em escala < 1 ganha a mesma folga sem perder a semântica, porque os
+   * próprios passos provam que o pagamento lento ainda estava pendente: no passo 7 o 409 sold_out
+   * só acontece com T2 pending, e no passo 12 T5 é conferido pending antes do cancelamento e
+   * precisa terminar cancelled (não refunded) no passo 13.
+   */
+  const before = (ms) => ms * scale + slack;
   const pollEvery = scale < 1 ? 50 : 250;
   const runId = Date.now().toString(36);
   const steps = [];
-  const t0 = Date.now();
+  const t0 = performance.now();
 
-  /** Polling até fn() devolver { ok: true, value } ou o prazo absoluto `deadline` passar. */
-  // Uma tentativa só conta se COMEÇOU até o prazo; a última é agendada um pouco antes dele.
+  /**
+   * Polling até fn() devolver { ok: true, value } ou o prazo absoluto `deadline` (na base de
+   * performance.now()) passar. Sempre faz ao menos uma tentativa, para reportar o estado obtido.
+   * Uma tentativa só conta se COMEÇOU até o prazo; a última é agendada um pouco antes dele.
+   */
   async function poll(fn, deadline, expected) {
-    const started = Date.now();
-    let got = 'nenhuma tentativa';
+    const started = performance.now();
+    const waited = () => `${((performance.now() - started) / 1000).toFixed(1)} s de espera`;
     for (;;) {
-      if (Date.now() > deadline) {
-        fail(`${expected} dentro do prazo`, `${got} após ${((Date.now() - started) / 1000).toFixed(1)} s de espera`);
-      }
+      const attemptAt = performance.now();
       const r = await fn();
-      if (r.ok) return r.value;
-      got = r.got;
-      const left = deadline - Date.now();
-      await sleep(left > pollEvery + 30 ? pollEvery : Math.max(0, left - 30));
-      if (left <= 0) {
-        fail(`${expected} dentro do prazo`, `${got} após ${((Date.now() - started) / 1000).toFixed(1)} s de espera`);
+      if (attemptAt > deadline) {
+        const late = ((attemptAt - deadline) / 1000).toFixed(1);
+        fail(`${expected} dentro do prazo`, `${r.got} (tentativa iniciada ${late} s depois do prazo) após ${waited()}`);
       }
+      if (r.ok) return r.value;
+      const left = deadline - performance.now();
+      if (left <= 0) fail(`${expected} dentro do prazo`, `${r.got} após ${waited()}`);
+      await sleep(left > pollEvery + 30 ? pollEvery : Math.max(0, left - 30));
     }
   }
 
@@ -310,7 +321,7 @@ export async function runFlow(opts) {
   }
 
   async function waitUntil(ts) {
-    await sleep(ts - Date.now());
+    await sleep(ts - performance.now());
   }
 
   // Estado compartilhado entre os passos.
@@ -361,7 +372,7 @@ export async function runFlow(opts) {
       const email = `p-${runId}@example.com`;
       const su = await S.p.post('/signup', { name: `Participante ${runId}`, email, password: SEED.password });
       check(su.status === 303 && S.p.has('sid'), 'cadastro → 303 com cookie sid', `${su.status} sid=${S.p.has('sid')}`);
-      const t5 = Date.now();
+      const t5 = performance.now();
       const buy = await S.p.post(`/events/${S.e1}/purchase`, { cardNumber: CARD.c0001 });
       check(buy.status === 303 && buy.location === '/me/tickets', 'compra na vitrine → 303 /me/tickets', `${buy.status} ${buy.location}`);
       const first = await S.p.get('/me/tickets');
@@ -384,7 +395,7 @@ export async function runFlow(opts) {
     }],
 
     [6, 'compra pela API com 0004: 202 pending e availableSeats 0', async () => {
-      S.t6 = Date.now();
+      S.t6 = performance.now();
       const r = await apiBuy(S.e1, `t2-${runId}@example.com`, CARD.c0004);
       check(r.status === 202 && r.json, 'compra → 202', `${r.status} ${short(r.text)}`);
       const keys = Object.keys(r.json).sort().join(',');
@@ -401,7 +412,7 @@ export async function runFlow(opts) {
       expectJson(r, 409, { error: 'sold_out' }, 'compra de E1 esgotado');
       const page = await S.p.get(`/events/${S.e1}`);
       check(page.status === 200 && page.body.includes('Ingressos esgotados'), 'página de E1 com "Ingressos esgotados"', `${page.status} ${short(page.body)}`);
-      const elapsed = Date.now() - S.t6;
+      const elapsed = performance.now() - S.t6;
       check(elapsed < before(30000), `antes de ${before(30000) / 1000} s do passo 6`, `${(elapsed / 1000).toFixed(1)} s`);
     }],
 
@@ -411,7 +422,7 @@ export async function runFlow(opts) {
       check(t2.status === 'declined', 'T2 com status declined', t2.status);
       const e = await apiEvent(S.e1);
       check(e && e.availableSeats === 1, 'E1 com availableSeats 1', JSON.stringify(e));
-      const t8 = Date.now();
+      const t8 = performance.now();
       const r = await apiBuy(S.e1, `t3-${runId}@example.com`, CARD.c0001);
       check(r.status === 202 && r.json, 'compra de T3 → 202', `${r.status} ${short(r.text)}`);
       S.T3 = r.json.ticketId;
@@ -433,7 +444,7 @@ export async function runFlow(opts) {
       e = await apiEvent(S.e1);
       check(e && e.priceCents === 15000 && e.availableSeats === 1, 'API: priceCents 15000 e availableSeats 1', JSON.stringify(e));
 
-      const t = Date.now();
+      const t = performance.now();
       const r = await apiBuy(S.e1, `t4-${runId}@example.com`, CARD.c0001);
       check(r.status === 202 && r.json, 'compra de T4 → 202', `${r.status} ${short(r.text)}`);
       S.T4 = r.json.ticketId;
@@ -488,11 +499,11 @@ export async function runFlow(opts) {
       await publish(S.a, S.e3);
       const page = await S.a.get(`/org/events/${S.e3}`);
       check(page.status === 200 && page.body.includes('Cancelar evento'), 'gestão de E3 com "Cancelar evento"', `${page.status}`);
-      S.t12 = Date.now();
+      S.t12 = performance.now();
       const r5 = await apiBuy(S.e3, `t5-${runId}@example.com`, CARD.c0003);
       check(r5.status === 202 && r5.json, 'compra de T5 → 202', `${r5.status} ${short(r5.text)}`);
       S.T5 = r5.json.ticketId;
-      const t = Date.now();
+      const t = performance.now();
       const r6 = await apiBuy(S.e3, `t6-${runId}@example.com`, CARD.c0001);
       check(r6.status === 202 && r6.json, 'compra de T6 → 202', `${r6.status} ${short(r6.text)}`);
       S.T6 = r6.json.ticketId;
@@ -501,7 +512,7 @@ export async function runFlow(opts) {
       const t5 = await apiTicket(S.T5);
       check(t5.status === 'pending', 'T5 ainda pending antes do cancelamento', t5.status);
       const c = await S.a.post(`/org/events/${S.e3}/cancel`);
-      S.tc = Date.now();
+      S.tc = performance.now();
       check(c.status === 303 && c.location === `/org/events/${S.e3}`, `cancelamento → 303 /org/events/${S.e3}`, `${c.status} ${c.location}`);
       const elapsed = S.tc - S.t12;
       check(elapsed < before(30000), `cancelado antes de ${before(30000) / 1000} s da compra de T5`, `${(elapsed / 1000).toFixed(1)} s`);
@@ -546,7 +557,7 @@ export async function runFlow(opts) {
         const id = await createOk(S.a, { name, capacity: 5, price: '10,00' });
         await publish(S.a, id);
         if (label === 'E4') S.e4 = id;
-        const tb = Date.now();
+        const tb = performance.now();
         const results = await Promise.all(
           Array.from({ length: 30 }, (_, i) => apiBuy(id, `carga${i + 1}-${runId}@example.com`, CARD.c0001)),
         );
@@ -556,12 +567,15 @@ export async function runFlow(opts) {
         check(counts[202] === 5 && counts[409] === 25 && results.length === 30, `${label}: 5 × 202 e 25 × 409`, summary);
         const bad = results.filter((r) => r.status === 409 && JSON.stringify(r.json) !== '{"error":"sold_out"}');
         check(bad.length === 0, `${label}: todo 409 com {"error":"sold_out"}`, bad.map((r) => short(r.text, 60)).join(' ; '));
+        // Escala 1: prazo contado do início da rajada, como no brief. Escala < 1: as 30 requisições
+        // HTTP não encolhem com a escala, então o prazo do painel conta a partir do fim da rajada.
+        const from = scale < 1 ? performance.now() : tb;
         await poll(
           async () => {
             const p = await panel(S.a, id);
             return { ok: p.confirmed === '5' && p.available === '0', got: panelString(p) };
           },
-          tb + within(10000),
+          from + within(10000),
           `${label}: painel confirmed=5 e available=0`,
         );
       }
@@ -598,7 +612,7 @@ export async function runFlow(opts) {
   }
 
   for (const [step, title, fn] of STEPS) {
-    const start = Date.now();
+    const start = performance.now();
     try {
       await fn();
     } catch (err) {
@@ -609,11 +623,11 @@ export async function runFlow(opts) {
       log(`FAIL passo ${step} — ${msg}`);
       return { ok: false, step, error: msg, steps };
     }
-    const ms = Date.now() - start;
+    const ms = performance.now() - start;
     steps.push({ step, ms, title });
     log(`PASS passo ${step} — ${title} [${(ms / 1000).toFixed(1)} s]`);
   }
-  log(`FLOW OK — passos 2–16 (escala ${scale}) em ${((Date.now() - t0) / 1000).toFixed(1)} s`);
+  log(`FLOW OK — passos 2–16 (escala ${scale}) em ${((performance.now() - t0) / 1000).toFixed(1)} s`);
   return { ok: true, steps };
 }
 

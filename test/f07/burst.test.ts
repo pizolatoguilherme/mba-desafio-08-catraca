@@ -44,7 +44,7 @@ describe('F07 painel depois de uma rajada (escala 1)', () => {
     d = startTestDispatcher(1, 250);
     for (let round = 0; round < 3; round++) {
       const ev = await createEvent({ organizerId: orgA, capacity: CAPACITY, priceCents: PRICE_CENTS, name: `Rajada ${round}` });
-      const t0 = Date.now();
+      const t0 = performance.now();
       const results = await Promise.all(
         Array.from({ length: 30 }, (_, i) =>
           purchaseTicket({ eventId: ev.id, channel: 'partner', buyerEmail: `rajada-${round}-${i}@example.com`, cardNumber: CARD_0001 }),
@@ -58,13 +58,13 @@ describe('F07 painel depois de uma rajada (escala 1)', () => {
         const p = await getPanel(pool, ev.id);
         maxOccupied = Math.max(maxOccupied, p.confirmed + p.pending);
         return p.confirmed === CAPACITY && p.pending === 0;
-      }, LIMIT_MS - (Date.now() - t0), 100);
+      }, LIMIT_MS - (performance.now() - t0), 100);
 
       const panel = await getPanel(pool, ev.id);
       expect(panel).toMatchObject({ confirmed: 5, pending: 0, available: 0, revenueCents: 5 * PRICE_CENTS });
       const m = panelMetrics((await getPage(app, `/org/events/${ev.id}`, cookieA)).body);
       expect(m).toMatchObject({ confirmed: '5', pending: '0', available: '0', revenue: formatBRL(5 * PRICE_CENTS) });
-      expect(Date.now() - t0, `rodada ${round}`).toBeLessThanOrEqual(LIMIT_MS);
+      expect(performance.now() - t0, `rodada ${round}`).toBeLessThanOrEqual(LIMIT_MS);
       expect(maxOccupied).toBeLessThanOrEqual(CAPACITY);
     }
   });
