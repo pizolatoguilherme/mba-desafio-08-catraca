@@ -150,7 +150,7 @@ vt() { npm run gates -- "$1" -t "$2" --reporter=verbose; }
 - **Esperado:**
   - `exit=0`;
   - `summ` imprime `50 {"confirmed":50} <max>`, com `<max>` ≤ 5000;
-  - o SQL devolve `50|50|<coleta>|<total>`, com `<coleta>` ≤ 300 e `<total>` ≤ 5000.
+  - o SQL devolve `50|50|<coleta>|<total>`: as contagens são verificadas (50 tickets, 50 `confirmed`); `<coleta>` e `<total>` vêm de timestamps do banco (relógio de parede) e são **só registrados como informação**, sem limite — a latência é verificada pelo `<max>` do `summ`, medido pelo script com `performance.now()` (regra 12 do AGENTS.md).
 
 ### C-F03-15 — Recuperação no `start()` (vitest)
 - **Como:** `vt test/f03/recovery.test.ts "start devolve in_flight para requested e processa os pendentes"`.
