@@ -10,6 +10,7 @@
     "up": "sh scripts/up.sh",
     "down": "sh scripts/down.sh",
     "gates": "sh scripts/gates.sh",
+    "gates:repeat": "sh scripts/gates-repeat.sh",
     "gates:inner": "npm run lint && npm run typecheck && npm run test",
     "lint": "eslint .",
     "typecheck": "tsc --noEmit",
