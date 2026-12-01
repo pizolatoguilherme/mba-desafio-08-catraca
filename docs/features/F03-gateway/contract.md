@@ -136,7 +136,7 @@ vt() { npm run gates -- "$1" -t "$2" --reporter=verbose; }
   - usa `createDispatcher({ gateway: new SimulatedGateway({ scale: 1 }), pollMs: 250 })`, **sem** `kick()`;
   - em cada uma das 10 rodadas, enfileira 5 pagamentos `0001` com `Promise.all(enqueuePayment…)` e afirma: os 5 tickets ficam `confirmed` em ≤ 5000 ms, medidos desde o início do primeiro `enqueuePayment`;
   - o gateway é o `SimulatedGateway` envolvido por um wrapper do teste que conta as chamadas de `authorize` em andamento e registra início e fim com `performance.now()`;
-  - por rodada, afirma: **máximo de autorizações simultâneas = 5** (as 5 em andamento ao mesmo tempo, prova determinística de concorrência); a 1ª autorização começa em ≤ 1000 ms depois de `t0` (coleta por polling de 250 ms); e a janela (fim da última − início da primeira autorização) é < 4000 ms (= 2 × o atraso mínimo de 2 s; em série seriam ≥ 10 s);
+  - por rodada, afirma: **máximo de autorizações simultâneas = 5** (as 5 em andamento ao mesmo tempo, prova determinística de concorrência; em série, nunca haveria duas ao mesmo tempo). Não há limites auxiliares de tempo (coleta, janela): o único limite é o do enunciado, 5 s;
   - todas as durações usam `performance.now()`; nenhuma asserção usa timestamps do banco (`requested_at`, `started_at`, `completed_at`), que seguem o relógio de parede.
 
 ### C-F03-14 — Concorrência e latência no produto: 10 rodadas × 5 (produto)
