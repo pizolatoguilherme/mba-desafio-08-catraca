@@ -130,7 +130,7 @@ Formato: `AC-Fxx-nn [regras]`. Cada critério é verificável por comando, requi
 - **AC-F03-05** [R11] O resultado do gateway é aplicado em uma transação que trava o evento com `FOR SHARE`, e só se o ticket ainda estiver `pending` **e** o evento não estiver `cancelled`. Ticket `cancelled` ou `refunded` não muda quando a resposta chega depois, e um evento cancelado nunca ganha ticket `confirmed`, nem em corrida com o cancelamento.
 - **AC-F03-06** `GATEWAY_DELAY_SCALE` multiplica todos os atrasos (ex.: `0.01` → 0003 responde em 0,3–0,4 s). O default é `1`.
 - **AC-F03-07** Pagamentos que estavam `requested`/`in_flight` quando a app parou são processados depois que ela sobe de novo (nenhum ticket fica `pending` para sempre).
-- **AC-F03-08** [R08] O dispatcher processa pagamentos **concorrentemente** e com baixa latência: com `GATEWAY_DELAY_SCALE=1`, 5 pagamentos `0001` enfileirados ao mesmo tempo ficam todos `confirmed` em ≤ 5 s (limite do brief), medidos com relógio monotônico a partir do `enqueuePayment`. Isso se repete em 10 rodadas; em cada uma, as 5 autorizações ficam em andamento **ao mesmo tempo** (concorrência provada por contagem) e a coleta começa em ≤ 1 s.
+- **AC-F03-08** [R08] O dispatcher processa pagamentos **concorrentemente** e com baixa latência: com `GATEWAY_DELAY_SCALE=1`, 5 pagamentos `0001` enfileirados ao mesmo tempo ficam todos `confirmed` em ≤ 5 s (limite do brief), medidos com relógio monotônico a partir do `enqueuePayment`. Isso se repete em 10 rodadas; em cada uma, as 5 autorizações ficam em andamento **ao mesmo tempo** (concorrência provada por contagem). O único limite de tempo é o do brief (5 s).
 
 ### F04 — Eventos
 
