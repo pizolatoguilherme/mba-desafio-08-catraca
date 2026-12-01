@@ -227,3 +227,7 @@ Não altera: `src/features.ts`, `test/helpers.ts`, `migrations/`, views, `compos
   - `simulated.test.ts`: máximos com folga (0003 em escala 0,01: 650 / 550 / 650 ms; finais rápidos 275 ms e lentos 600 ms com `rnd=0.5`); mínimos iguais, porque timer não dispara antes da hora.
   - `server.test.ts`, `dispatcher.test.ts`, `recovery.test.ts` e o `waitFor` de `_support.ts`: durações e prazos com `performance.now()` em vez de `Date.now()`, com os mesmos limites.
 - **Regra 12 do AGENTS.md** (testes com tempo): durações só com `performance.now()`; limite superior do enunciado ou o menor que prova a propriedade; concorrência por contagem; `npm run gates:repeat 3` e `GATES_STRESS=1 npm run gates:repeat 2` antes de pedir avaliação.
+
+### Ajuste pós-devolutiva (2): só o limite do enunciado
+
+O `latency.test.ts` deixou de ter os limites auxiliares de coleta (≤ 1 s) e de janela (< 4 s). Eles não vinham do enunciado e tinham folga de ~0,7 s, menor que a do limite de 5 s do brief. A concorrência continua provada por contagem (5 autorizações simultâneas), e o único limite de tempo é o do enunciado: os 5 pagamentos `0001` confirmados em até 5 s.
