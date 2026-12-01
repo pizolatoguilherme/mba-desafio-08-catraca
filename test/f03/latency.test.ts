@@ -59,6 +59,7 @@ describe('F03 latência e concorrência', () => {
       // Os timestamps do banco (requested_at/started_at/completed_at) seguem o relógio de parede,
       // que salta em VMs (Docker Desktop), e por isso não entram em nenhuma asserção de tempo.
       // A concorrência é provada por contagem: as 5 autorizações ficam em andamento ao mesmo tempo.
+      // O único limite de tempo é o do enunciado: confirmado em até 5 s (passos 5 e 8 do Fluxo do avaliador).
       const gw = new ObservedGateway(new SimulatedGateway({ scale: 1 }));
       d = createDispatcher({ gateway: gw, pollMs: 250 });
       d.start();
@@ -91,16 +92,9 @@ describe('F03 latência e concorrência', () => {
         // Concorrência por contagem: as 5 autorizações estiveram em andamento ao mesmo tempo.
         expect(gw.starts, `rodada ${round}: autorizações iniciadas`).toHaveLength(5);
         expect(gw.ends, `rodada ${round}: autorizações concluídas`).toHaveLength(5);
+        // Em série, cada autorização levaria 2–3 s e nunca haveria 5 em andamento ao mesmo tempo.
         expect(gw.max, `rodada ${round}: máximo simultâneo`).toBe(5);
-
-        // Coleta por polling de 250 ms: a 1ª autorização começa em ≤ 1 s depois de t0.
-        const firstStart = Math.min(...gw.starts);
-        const pickup = firstStart - t0;
-        expect(pickup, `rodada ${round}: coleta ${Math.round(pickup)} ms`).toBeLessThanOrEqual(1000);
-
-        // Em série, 5 × 2–3 s levariam ≥ 10 s; < 4 s (= 2 × o atraso mínimo de 2 s) só é possível em paralelo.
-        const window = Math.max(...gw.ends) - firstStart;
-        expect(window, `rodada ${round}: janela ${Math.round(window)} ms`).toBeLessThan(4000);
+        // Sem limites auxiliares de tempo (coleta, janela): o único limite é o do enunciado (5 s, acima).
       }
     },
     120_000,
